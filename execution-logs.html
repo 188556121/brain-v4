@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智脑4.0 - 执行日志</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0d1117; color: #c9d1d9; }
+    .container { display: flex; height: 100vh; }
+    .sidebar { width: 250px; background: #161b22; border-right: 1px solid #30363d; padding: 15px; }
+    .sidebar h2 { font-size: 16px; color: #58a6ff; margin-bottom: 15px; }
+    .workflow-list { margin-bottom: 20px; }
+    .workflow-item { padding: 10px; background: #21262d; border-radius: 6px; margin-bottom: 8px; cursor: pointer; }
+    .workflow-item:hover { background: #30363d; }
+    .workflow-item.active { background: #1f6feb; }
+    .btn { width: 100%; padding: 10px; background: #238636; border: none; border-radius: 6px; color: white; cursor: pointer; margin-bottom: 10px; }
+    .btn:hover { background: #2ea043; }
+    .btn-stop { background: #da3633; }
+    .main { flex: 1; display: flex; flex-direction: column; }
+    .header { padding: 15px; background: #161b22; border-bottom: 1px solid #30363d; display: flex; justify-content: space-between; align-items: center; }
+    .header h1 { font-size: 18px; }
+    .status { display: flex; align-items: center; gap: 8px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #3fb950; }
+    .status-dot.stopped { background: #f85149; }
+    .status-dot.running { background: #e3b341; }
+    .logs { flex: 1; overflow-y: auto; padding: 15px; }
+    .log-item { padding: 10px; margin-bottom: 8px; background: #21262d; border-radius: 6px; border-left: 3px solid #30363d; }
+    .log-item.success { border-left-color: #3fb950; }
+    .log-item.error { border-left-color: #f85149; }
+    .log-item.running { border-left-color: #e3b341; }
+    .log-time { font-size: 11px; color: #8b949e; margin-bottom: 4px; }
+    .log-node { font-size: 12px; color: #58a6ff; margin-bottom: 4px; }
+    .log-result { font-size: 13px; }
+    .stats { display: flex; gap: 20px; padding: 15px; background: #161b22; border-top: 1px solid #30363d; }
+    .stat { text-align: center; }
+    .stat-value { font-size: 24px; font-weight: bold; }
+    .stat-label { font-size: 12px; color: #8b949e; }
+    .stat-value.success { color: #3fb950; }
+    .stat-value.error { color: #f85149; }
+    .stat-value.running { color: #e3b341; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="sidebar">
+      <h2>工作流列表</h2>
+      <div class="workflow-list">
+        <div class="workflow-item active" data-id="wf1">
+          <div style="font-size:13px">示例工作流</div>
+          <div style="font-size:11px;color:#8b949e">3个节点</div>
+        </div>
+      </div>
+      <button class="btn" onclick="runWorkflow()">▶ 执行工作流</button>
+      <button class="btn btn-stop" onclick="stopWorkflow()">⏹ 停止</button>
+      <button class="btn" onclick="clearLogs()">🗑 清除日志</button>
+    </div>
+    <div class="main">
+      <div class="header">
+        <h1>执行日志</h1>
+        <div class="status">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">空闲</span>
+        </div>
+      </div>
+      <div class="logs" id="logs"></div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-value" id="totalCount">0</div>
+          <div class="stat-label">总节点</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value success" id="successCount">0</div>
+          <div class="stat-label">成功</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value error" id="errorCount">0</div>
+          <div class="stat-label">失败</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value running" id="runningCount">0</div>
+          <div class="stat-label">进行中</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let isRunning = false;
+    let stats = { total: 0, success: 0, error: 0, running: 0 };
+    
+    const logs = [];
+    
+    function addLog(nodeName, result, status) {
+      const time = new Date().toLocaleTimeString();
+      const log = { time, nodeName, result, status };
+      logs.unshift(log);
+      
+      const logEl = document.createElement('div');
+      logEl.className = `log-item ${status}`;
+      logEl.innerHTML = `
+        <div class="log-time">${time}</div>
+        <div class="log-node">▶ ${nodeName}</div>
+        <div class="log-result">${typeof result === 'object' ? JSON.stringify(result) : result}</div>
+      `;
+      
+      document.getElementById('logs').appendChild(logEl);
+      updateStats(status);
+    }
+    
+    function updateStats(status) {
+      stats.total++;
+      if (status === 'success') stats.success++;
+      else if (status === 'error') stats.error++;
+      else if (status === 'running') stats.running++;
+      
+      document.getElementById('totalCount').textContent = stats.total;
+      document.getElementById('successCount').textContent = stats.success;
+      document.getElementById('errorCount').textContent = stats.error;
+      document.getElementById('runningCount').textContent = stats.running;
+    }
+    
+    async function runWorkflow() {
+      if (isRunning) return;
+      isRunning = true;
+      
+      document.getElementById('statusDot').className = 'status-dot running';
+      document.getElementById('statusText').textContent = '执行中';
+      
+      // 模拟执行工作流
+      const nodes = [
+        { name: '开始', delay: 500, success: true },
+        { name: '执行Agent任务', delay: 1500, success: true },
+        { name: 'HTTP请求', delay: 1000, success: true },
+        { name: '条件判断', delay: 300, success: true },
+        { name: '结束', delay: 200, success: true }
+      ];
+      
+      for (const node of nodes) {
+        addLog(node.name, '执行中...', 'running');
+        await new Promise(r => setTimeout(r, node.delay));
+        addLog(node.name, node.success ? '执行成功' : '执行失败', node.success ? 'success' : 'error');
+      }
+      
+      isRunning = false;
+      document.getElementById('statusDot').className = 'status-dot';
+      document.getElementById('statusText').textContent = '已完成';
+    }
+    
+    function stopWorkflow() {
+      isRunning = false;
+      document.getElementById('statusDot').className = 'status-dot stopped';
+      document.getElementById('statusText').textContent = '已停止';
+    }
+    
+    function clearLogs() {
+      document.getElementById('logs').innerHTML = '';
+      stats = { total: 0, success: 0, error: 0, running: 0 };
+      document.getElementById('totalCount').textContent = '0';
+      document.getElementById('successCount').textContent = '0';
+      document.getElementById('errorCount').textContent = '0';
+      document.getElementById('runningCount').textContent = '0';
+    }
+  </script>
+</body>
+</html>
