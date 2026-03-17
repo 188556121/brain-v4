@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智脑4.0 - 可视化工作流（React Flow版）</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@xyflow/react@12/dist/umd/index.js"></script>
+  <link href="https://unpkg.com/@xyflow/react@12/dist/style.css" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #c9d1d9; }
+    #root { width: 100vw; height: 100vh; }
+    .header { position: fixed; top: 0; left: 0; right: 0; height: 50px; background: #161b22; border-bottom: 1px solid #30363d; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 100; }
+    .header h1 { font-size: 18px; color: #58a6ff; }
+    .header .status { font-size: 12px; color: #3fb950; }
+    .sidebar { position: fixed; left: 0; top: 50px; bottom: 0; width: 200px; background: #161b22; border-right: 1px solid #30363d; padding: 10px; }
+    .sidebar h3 { font-size: 12px; color: #8b949e; margin-bottom: 10px; }
+    .node-btn { display: block; width: 100%; padding: 8px 12px; margin-bottom: 8px; background: #21262d; border: 1px solid #30363d; border-radius: 6px; color: #c9d1d9; cursor: pointer; text-align: left; font-size: 12px; }
+    .node-btn:hover { background: #30363d; }
+    .node-btn.start { border-color: #3fb950; background: #238636; color: white; }
+    .node-btn.agent { border-color: #58a6ff; background: #1f6feb; color: white; }
+    .node-btn.condition { border-color: #e3b341; background: #d29922; color: white; }
+    .node-btn.end { border-color: #f85149; background: #da3633; color: white; }
+    .react-flow__node { padding: 10px 15px; border-radius: 6px; font-size: 12px; }
+    .react-flow__node-start { background: #238636; color: white; }
+    .react-flow__node-agent { background: #1f6feb; color: white; }
+    .react-flow__node-condition { background: #d29922; color: white; }
+    .react-flow__node-end { background: #da3633; color: white; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>智脑4.0 - 可视化工作流</h1>
+    <span class="status">● React Flow已集成</span>
+  </div>
+  <div class="sidebar">
+    <h3>添加节点</h3>
+    <button class="node-btn start" onclick="addNode('start')">▶ 开始节点</button>
+    <button class="node-btn agent" onclick="addNode('agent')">🤖 Agent节点</button>
+    <button class="node-btn condition" onclick="addNode('condition')">❓ 条件节点</button>
+    <button class="node-btn end" onclick="addNode('end')">⏹ 结束节点</button>
+  </div>
+  <div id="root"></div>
+  
+  <script>
+    const { useState, useCallback } = React;
+    const { ReactFlow, Background, Controls, MiniMap, addEdge, applyNodeChanges, applyEdgeChanges } = XREACT;
+    
+    const initialNodes = [
+      { id: '1', position: { x: 250, y: 50 }, data: { label: '开始' }, className: 'react-flow__node-start' },
+      { id: '2', position: { x: 250, y: 200 }, data: { label: '执行任务' }, className: 'react-flow__node-agent' },
+      { id: '3', position: { x: 250, y: 350 }, data: { label: '结束' }, className: 'react-flow__node-end' },
+    ];
+    
+    const initialEdges = [
+      { id: 'e1-2', source: '1', target: '2', animated: true, style: { stroke: '#58a6ff' } },
+      { id: 'e2-3', source: '2', target: '3', animated: true, style: { stroke: '#58a6ff' } },
+    ];
+    
+    function App() {
+      const [nodes, setNodes] = useState(initialNodes);
+      const [edges, setEdges] = useState(initialEdges);
+      
+      const onNodesChange = useCallback((changes) => setNodes((n) => applyNodeChanges(changes, n)), []);
+      const onEdgesChange = useCallback((changes) => setEdges((e) => applyEdgeChanges(changes, e)), []);
+      const onConnect = useCallback((params) => setEdges((e) => addEdge({...params, animated: true, style: { stroke: '#58a6ff' }}, e)), []);
+      
+      return React.createElement(ReactFlow, {
+        nodes, edges, onNodesChange, onEdgesChange, onConnect, fitView: true,
+        style: { background: '#0d1117' },
+        children: [
+          React.createElement(Background, { key: 'bg', color: '#30363d', gap: 20 }),
+          React.createElement(Controls, { key: 'ctrl' }),
+          React.createElement(MiniMap, { key: 'mini', nodeColor: '#1f6feb' })
+        ]
+      });
+    }
+    
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(App));
+    
+    let nodeId = 4;
+    function addNode(type) {
+      const config = {
+        start: { label: '新开始', className: 'react-flow__node-start', y: 50 },
+        agent: { label: '新Agent', className: 'react-flow__node-agent', y: 200 },
+        condition: { label: '新条件', className: 'react-flow__node-condition', y: 150 },
+        end: { label: '新结束', className: 'react-flow__node-end', y: 350 }
+      };
+      const c = config[type];
+      const newNode = {
+        id: String(nodeId++),
+        position: { x: 250 + Math.random() * 100, y: c.y },
+        data: { label: c.label },
+        className: c.className
+      };
+      console.log('添加节点:', newNode);
+    }
+  </script>
+</body>
+</html>
